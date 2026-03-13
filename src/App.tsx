@@ -44,6 +44,8 @@ import { auth, db } from './firebase';
 import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { collection, onSnapshot, query, where, addDoc, updateDoc, doc, serverTimestamp, deleteDoc, getDocs, setDoc } from 'firebase/firestore';
 
+import { utils, writeFile } from 'xlsx';
+
 // --- Types ---
 interface Resident {
   id: string;
@@ -532,19 +534,137 @@ const Dashboard = () => {
 
 const ResidentList = () => {
   const [residents, setResidents] = useState<Resident[]>([]);
+  const [beds, setBeds] = useState<Bed[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedResident, setSelectedResident] = useState<Resident | null>(null);
+  const [selectedResidentForProfile, setSelectedResidentForProfile] = useState<Resident | null>(null);
 
   useEffect(() => {
-    const q = query(collection(db, 'residents'));
-    return onSnapshot(q, (snapshot) => {
+    const unsubResidents = onSnapshot(collection(db, 'residents'), (snapshot) => {
       setResidents(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Resident)));
     });
+    const unsubBeds = onSnapshot(collection(db, 'beds'), (snapshot) => {
+      setBeds(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Bed)));
+    });
+    const unsubRooms = onSnapshot(collection(db, 'rooms'), (snapshot) => {
+      setRooms(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Room)));
+    });
+    return () => {
+      unsubResidents();
+      unsubBeds();
+      unsubRooms();
+    };
   }, []);
+
+  const getResidentLocation = (resident: Resident) => {
+    if (!resident.bedId) return 'Not Assigned';
+    const bed = beds.find(b => b.id === resident.bedId);
+    if (!bed) return 'Bed Not Found';
+    const room = rooms.find(r => r.id === bed.roomId);
+    if (!room) return `Bed ${bed.bedNumber}`;
+    return `Room ${room.roomNumber}, Bed ${bed.bedNumber}`;
+  };
 
   return (
     <div className="space-y-8">
       {selectedResident && <IDCard resident={selectedResident} onClose={() => setSelectedResident(null)} />}
+      
+      {/* Resident Profile Modal */}
+      <AnimatePresence>
+        {selectedResidentForProfile && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-6">
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }} 
+              animate={{ scale: 1, opacity: 1 }} 
+              exit={{ scale: 0.9, opacity: 0 }} 
+              className="bg-white w-full max-w-2xl rounded-[2.5rem] p-10 shadow-2xl relative overflow-hidden"
+            >
+              <button 
+                onClick={() => setSelectedResidentForProfile(null)} 
+                className="absolute top-6 right-6 p-2 hover:bg-zinc-100 rounded-full transition-all z-10"
+              >
+                <X />
+              </button>
+
+              <div className="flex flex-col md:flex-row gap-8 items-start">
+                <div className="w-32 h-32 bg-zinc-100 rounded-[2rem] overflow-hidden shrink-0 shadow-inner">
+                  {selectedResidentForProfile.photoUrl ? (
+                    <img src={selectedResidentForProfile.photoUrl} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <Users className="w-full h-full p-8 text-zinc-300" />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-1">
+                    <h2 className="text-3xl font-bold text-zinc-900">{selectedResidentForProfile.fullName}</h2>
+                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                      selectedResidentForProfile.status === 'in' ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'
+                    }`}>
+                      Currently {selectedResidentForProfile.status || 'out'}
+                    </span>
+                  </div>
+                  <p className="text-zinc-500 font-medium text-lg mb-6">{selectedResidentForProfile.occupation}</p>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3 text-zinc-600">
+                        <div className="w-8 h-8 bg-zinc-50 rounded-lg flex items-center justify-center"><Phone size={16} /></div>
+                        <div>
+                          <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Mobile</p>
+                          <p className="font-bold">{selectedResidentForProfile.mobile}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 text-zinc-600">
+                        <div className="w-8 h-8 bg-zinc-50 rounded-lg flex items-center justify-center"><Mail size={16} /></div>
+                        <div>
+                          <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Email</p>
+                          <p className="font-bold">{selectedResidentForProfile.email || 'N/A'}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3 text-zinc-600">
+                        <div className="w-8 h-8 bg-zinc-50 rounded-lg flex items-center justify-center"><Hotel size={16} /></div>
+                        <div>
+                          <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Accommodation</p>
+                          <p className="font-bold">{getResidentLocation(selectedResidentForProfile)}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 text-zinc-600">
+                        <div className="w-8 h-8 bg-zinc-50 rounded-lg flex items-center justify-center"><CreditCard size={16} /></div>
+                        <div>
+                          <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Monthly Rent</p>
+                          <p className="font-bold text-emerald-600">₹{(selectedResidentForProfile.monthlyRent || 0).toLocaleString()}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-10 pt-10 border-t border-zinc-100 flex justify-end gap-3">
+                <button 
+                  onClick={() => {
+                    const message = `Hello ${selectedResidentForProfile.fullName}, this is from Hostel Management.`;
+                    window.open(`https://wa.me/${selectedResidentForProfile.mobile.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`, '_blank');
+                  }}
+                  className="flex items-center gap-2 px-6 py-3 bg-zinc-100 text-zinc-900 rounded-xl font-bold hover:bg-zinc-200 transition-all"
+                >
+                  <Share2 size={18} /> WhatsApp
+                </button>
+                <button 
+                  onClick={() => setSelectedResidentForProfile(null)}
+                  className="px-8 py-3 bg-zinc-900 text-white rounded-xl font-bold hover:bg-zinc-800 transition-all"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       <header className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-zinc-900">Residents</h1>
@@ -591,11 +711,16 @@ const ResidentList = () => {
                 <Phone size={14} /> {resident.mobile}
               </div>
               <div className="flex items-center gap-2 text-sm text-zinc-600">
-                <Hotel size={14} /> Room 102, Bed A
+                <Hotel size={14} /> {getResidentLocation(resident)}
               </div>
             </div>
             <div className="flex gap-2">
-              <button className="flex-1 py-2 bg-zinc-100 text-zinc-900 rounded-xl font-bold text-sm hover:bg-zinc-200 transition-all">View Profile</button>
+              <button 
+                onClick={() => setSelectedResidentForProfile(resident)}
+                className="flex-1 py-2 bg-zinc-100 text-zinc-900 rounded-xl font-bold text-sm hover:bg-zinc-200 transition-all"
+              >
+                View Profile
+              </button>
               <button 
                 onClick={() => setSelectedResident(resident)}
                 className="p-2 bg-zinc-100 text-zinc-900 rounded-xl hover:bg-zinc-200 transition-all"
@@ -867,6 +992,78 @@ const Reports = () => {
     return Math.max(0, expected - totalPaid);
   };
 
+  const exportToExcel = () => {
+    let data: any[] = [];
+    let fileName = 'report.xlsx';
+
+    if (tab === 'attendance') {
+      data = attendance.map(log => {
+        const resident = residents.find(r => r.id === log.residentId);
+        return {
+          'Resident Name': resident?.fullName || 'Unknown',
+          'Resident ID': log.residentId,
+          'Type': log.type,
+          'Time': log.timestamp?.toDate().toLocaleString(),
+          'Status': log.status === 'present' ? 'ON TIME' : log.status
+        };
+      });
+      fileName = 'attendance_report.xlsx';
+    } else if (tab === 'leaves') {
+      data = leaves.map(leave => {
+        const resident = residents.find(r => r.id === leave.residentId);
+        return {
+          'Resident Name': resident?.fullName || 'Unknown',
+          'Start Date': new Date(leave.startDate).toLocaleDateString(),
+          'End Date': new Date(leave.endDate).toLocaleDateString(),
+          'Destination': leave.destination,
+          'Reason': leave.reason,
+          'Status': leave.status
+        };
+      });
+      fileName = 'leaves_report.xlsx';
+    } else if (tab === 'collections') {
+      data = transactions.map(tx => {
+        const resident = residents.find(r => r.id === tx.residentId);
+        return {
+          'Receipt No': tx.receiptNumber,
+          'Date': tx.date?.toDate().toLocaleDateString(),
+          'Resident Name': resident?.fullName || 'Unknown',
+          'Amount': tx.amount,
+          'Method': tx.method,
+          'Type': tx.type
+        };
+      });
+      fileName = 'collections_report.xlsx';
+    } else if (tab === 'dues') {
+      data = residents.map(r => ({
+        'Resident Name': r.fullName,
+        'Mobile': r.mobile,
+        'Monthly Rent': r.monthlyRent || 0,
+        'Outstanding Dues': calculateDues(r)
+      })).filter(r => r['Outstanding Dues'] > 0);
+      fileName = 'dues_report.xlsx';
+    } else if (tab === 'occupancy') {
+      data = rooms.map(room => {
+        const roomBeds = beds.filter(b => b.roomId === room.id);
+        const occupied = roomBeds.filter(b => b.status === 'occupied').length;
+        return {
+          'Room Number': room.roomNumber,
+          'Floor': room.floor || 'Ground',
+          'Total Beds': roomBeds.length,
+          'Occupied Beds': occupied,
+          'Vacant Beds': roomBeds.length - occupied,
+          'Status': room.status
+        };
+      });
+      fileName = 'occupancy_report.xlsx';
+    }
+
+    const ws = utils.json_to_sheet(data);
+    const wb = utils.book_new();
+    utils.book_append_sheet(wb, ws, 'Report');
+    writeFile(wb, fileName);
+  };
+
   return (
     <div className="space-y-8">
       <header className="flex justify-between items-center">
@@ -874,9 +1071,14 @@ const Reports = () => {
           <h1 className="text-3xl font-bold text-zinc-900">Reports & Analytics</h1>
           <p className="text-zinc-500">Comprehensive view of hostel operations.</p>
         </div>
-        <button onClick={() => window.print()} className="px-6 py-3 bg-zinc-900 text-white rounded-2xl font-bold flex items-center gap-2 hover:bg-zinc-800 transition-all print:hidden">
-          <FileText size={20} /> Export Report
-        </button>
+        <div className="flex gap-3">
+          <button onClick={exportToExcel} className="px-6 py-3 bg-emerald-500 text-zinc-900 rounded-2xl font-bold flex items-center gap-2 hover:bg-emerald-400 transition-all print:hidden">
+            <Database size={20} /> Download Excel
+          </button>
+          <button onClick={() => window.print()} className="px-6 py-3 bg-zinc-900 text-white rounded-2xl font-bold flex items-center gap-2 hover:bg-zinc-800 transition-all print:hidden">
+            <FileText size={20} /> Print Report
+          </button>
+        </div>
       </header>
 
       <div className="flex gap-4 border-b border-zinc-100 pb-4 print:hidden">
