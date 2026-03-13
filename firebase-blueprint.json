@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "Hostel": {
+      "title": "Hostel",
+      "description": "A hostel building",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "Block": {
+      "title": "Block",
+      "description": "A block within a hostel",
+      "type": "object",
+      "properties": {
+        "hostelId": { "type": "string" },
+        "name": { "type": "string" }
+      },
+      "required": ["hostelId", "name"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "A room within a block",
+      "type": "object",
+      "properties": {
+        "blockId": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "category": { "type": "string" },
+        "capacity": { "type": "number" },
+        "tariff": { "type": "number" },
+        "hasWifi": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["occupied", "repair", "available"] }
+      },
+      "required": ["blockId", "roomNumber", "capacity", "tariff"]
+    },
+    "Bed": {
+      "title": "Bed",
+      "description": "A specific bed in a room",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "bedNumber": { "type": "string" },
+        "residentId": { "type": "string" },
+        "status": { "type": "string", "enum": ["available", "occupied", "repair"] }
+      },
+      "required": ["roomId", "bedNumber", "status"]
+    },
+    "RoomCategory": {
+      "title": "Room Category",
+      "description": "Categories of rooms (e.g., Standard, Premium)",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "basePrice": { "type": "number" },
+        "capacity": { "type": "number" },
+        "amenities": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["name", "basePrice", "capacity"]
+    },
+    "Resident": {
+      "title": "Resident",
+      "description": "A person staying in the hostel",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "mobile": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "pincode": { "type": "string" },
+        "state": { "type": "string" },
+        "city": { "type": "string" },
+        "occupation": { "type": "string" },
+        "idNumber": { "type": "string" },
+        "documentType": { "type": "string" },
+        "documentUrl": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "bloodGroup": { "type": "string" },
+        "allergy": { "type": "string" },
+        "companyName": { "type": "string" },
+        "companyAddress": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "fatherOccupation": { "type": "string" },
+        "fatherPhone": { "type": "string" },
+        "motherName": { "type": "string" },
+        "motherOccupation": { "type": "string" },
+        "motherPhone": { "type": "string" },
+        "homeAddress": { "type": "string" },
+        "emergencyNumber": { "type": "string" },
+        "bedId": { "type": "string" },
+        "status": { "type": "string", "enum": ["in", "out"] }
+      },
+      "required": ["fullName", "mobile", "email"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Daily attendance record",
+      "type": "object",
+      "properties": {
+        "residentId": { "type": "string" },
+        "type": { "type": "string", "enum": ["check-in", "check-out"] },
+        "status": { "type": "string", "enum": ["present", "late", "absent"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["residentId", "type", "timestamp"]
+    },
+    "Visitor": {
+      "title": "Visitor",
+      "description": "Record of visitors",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "contact": { "type": "string" },
+        "purpose": { "type": "string" },
+        "residentId": { "type": "string" },
+        "checkIn": { "type": "string", "format": "date-time" },
+        "checkOut": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "contact", "residentId", "checkIn"]
+    },
+    "Leave": {
+      "title": "Leave",
+      "description": "Leave management records",
+      "type": "object",
+      "properties": {
+        "residentId": { "type": "string" },
+        "place": { "type": "string" },
+        "duration": { "type": "string" },
+        "returnDate": { "type": "string", "format": "date-time" },
+        "departureDate": { "type": "string", "format": "date-time" },
+        "arrivalDate": { "type": "string", "format": "date-time" },
+        "parentPermissionUrl": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["residentId", "place", "returnDate"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Financial transactions",
+      "type": "object",
+      "properties": {
+        "residentId": { "type": "string" },
+        "amount": { "type": "number" },
+        "type": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "receiptNumber": { "type": "string" }
+      },
+      "required": ["residentId", "amount", "date"]
+    }
+  },
+  "firestore": {
+    "/hostels": { "schema": "Hostel", "description": "List of hostels" },
+    "/roomCategories": { "schema": "RoomCategory", "description": "Categories of rooms" },
+    "/blocks": { "schema": "Block", "description": "Blocks in hostels" },
+    "/rooms": { "schema": "Room", "description": "Rooms in blocks" },
+    "/beds": { "schema": "Bed", "description": "Beds in rooms" },
+    "/residents": { "schema": "Resident", "description": "Resident details" },
+    "/attendance": { "schema": "Attendance", "description": "Attendance logs" },
+    "/visitors": { "schema": "Visitor", "description": "Visitor logs" },
+    "/leaves": { "schema": "Leave", "description": "Leave applications" },
+    "/payments": { "schema": "Payment", "description": "Payment records" }
+  }
+}

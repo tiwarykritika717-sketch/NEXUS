@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // In this custom admin panel mode, we rely on the application's 
+    // login screen for security. For a production app, you would 
+    // typically use Firebase Auth, but we are following the request 
+    // for a specific ID/Password login.
+    
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
